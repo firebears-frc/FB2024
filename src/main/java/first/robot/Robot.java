@@ -9,23 +9,15 @@ package first.robot;
 
 import com.ctre.phoenix6.SignalLogger;
 import com.revrobotics.util.StatusLogger;
-import java.util.HashMap; // COMMANDS_V2
-import java.util.Map; // COMMANDS_V2
-import java.util.function.BiConsumer; // COMMANDS_V2
+import org.littletonrobotics.junction.AutoLogOutput;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.NT4Publisher;
 import org.littletonrobotics.junction.wpilog.WPILOGReader;
 import org.littletonrobotics.junction.wpilog.WPILOGWriter;
-import org.wpilib.command2.Command; // COMMANDS_V2
-import org.wpilib.command2.CommandScheduler; // COMMANDS_V2
-
-// COMMANDS_V3_START
-// import org.littletonrobotics.junction.AutoLogOutput;
-// import org.wpilib.command3.Command;
-// import org.wpilib.command3.Scheduler;
-// COMMANDS_END
+import org.wpilib.command3.Command;
+import org.wpilib.command3.Scheduler;
 
 /**
  * The methods in this class are called automatically corresponding to each mode, as described in
@@ -38,10 +30,8 @@ public class Robot extends LoggedRobot {
   private Command autonomousCommand;
   private RobotContainer robotContainer;
 
-  // COMMANDS_V3_START
-  // @AutoLogOutput(key = "Scheduler")
-  // private final Scheduler scheduler = Scheduler.getDefault();
-  // COMMANDS_END
+  @AutoLogOutput(key = "Scheduler")
+  private final Scheduler scheduler = Scheduler.getDefault();
 
   public Robot() {
     super(Constants.loopPeriodSecs);
@@ -95,28 +85,6 @@ public class Robot extends LoggedRobot {
       SignalLogger.start();
     }
 
-    // COMMANDS_V2_START
-    // Match CommandScheduler loop overrun timeout to LoggedRobot default (4x loop period)
-    // https://docs.advantagekit.org/features/robot-base-classes#loop-overrun-timeouts
-    CommandScheduler.getInstance().setPeriod(Constants.loopPeriodSecs * 4.0);
-
-    // Log active commands
-    Map<String, Integer> commandCounts = new HashMap<>();
-    BiConsumer<Command, Boolean> logCommandFunction =
-        (Command command, Boolean active) -> {
-          String name = command.getName();
-          int count = commandCounts.getOrDefault(name, 0) + (active ? 1 : -1);
-          commandCounts.put(name, count);
-          Logger.recordOutput("Commands/" + name, count > 0);
-        };
-    CommandScheduler.getInstance()
-        .onCommandInitialize((Command command) -> logCommandFunction.accept(command, true));
-    CommandScheduler.getInstance()
-        .onCommandFinish((Command command) -> logCommandFunction.accept(command, false));
-    CommandScheduler.getInstance()
-        .onCommandInterrupt((Command command) -> logCommandFunction.accept(command, false));
-    // COMMANDS_END
-
     // Instantiate our RobotContainer. This will perform all our button bindings,
     // and publish our autonomous OpMode options to the Driver Station.
     robotContainer = new RobotContainer();
@@ -130,11 +98,7 @@ public class Robot extends LoggedRobot {
     // finished or interrupted commands, and running subsystem periodic() methods.
     // This must be called from the robot's periodic block in order for anything in
     // the Command-based framework to work.
-    // COMMANDS_V2_START
-    CommandScheduler.getInstance().run();
-    // COMMANDS_V3_START
-    // scheduler.run();
-    // COMMANDS_END
+    scheduler.run();
   }
 
   /** This function is called once when the robot is disabled. */
@@ -152,11 +116,7 @@ public class Robot extends LoggedRobot {
 
     // schedule the autonomous command (example)
     if (autonomousCommand != null) {
-      // COMMANDS_V2_START
-      CommandScheduler.getInstance().schedule(autonomousCommand);
-      // COMMANDS_V3_START
-      // scheduler.schedule(autonomousCommand);
-      // COMMANDS_END
+      scheduler.schedule(autonomousCommand);
     }
   }
 
@@ -172,11 +132,7 @@ public class Robot extends LoggedRobot {
     // continue until interrupted by another command, remove
     // this line or comment it out.
     if (autonomousCommand != null) {
-      // COMMANDS_V2_START
-      autonomousCommand.cancel();
-      // COMMANDS_V3_START
-      // scheduler.cancel(autonomousCommand);
-      // COMMANDS_END
+      scheduler.cancel(autonomousCommand);
     }
   }
 
@@ -188,11 +144,7 @@ public class Robot extends LoggedRobot {
   @Override
   public void utilityStart() {
     // Cancels all running commands at the start of utility mode.
-    // COMMANDS_V2_START
-    CommandScheduler.getInstance().cancelAll();
-    // COMMANDS_V3_START
-    // scheduler.cancelAll();
-    // COMMANDS_END
+    scheduler.cancelAll();
   }
 
   /** This function is called periodically during utility mode. */
