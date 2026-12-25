@@ -8,6 +8,10 @@
 package first.robot;
 
 import first.robot.commands.DriveCommands;
+import first.robot.subsystems.arm.Arm;
+import first.robot.subsystems.arm.ArmIO;
+import first.robot.subsystems.arm.ArmIOSim;
+import first.robot.subsystems.arm.ArmIOSparkMax;
 import first.robot.subsystems.drive.Drive;
 import first.robot.subsystems.drive.GyroIOBlank;
 import first.robot.subsystems.drive.GyroIOSystemcore;
@@ -32,6 +36,7 @@ import org.wpilib.math.geometry.Rotation2d;
 public class RobotContainer {
   // Subsystems
   private final Drive drive;
+  private final Arm arm;
 
   // Controller
   private final CommandGamepad controller = new CommandGamepad(0);
@@ -51,6 +56,7 @@ public class RobotContainer {
                 new ModuleIOSpark(1),
                 new ModuleIOSpark(2),
                 new ModuleIOSpark(3));
+        arm = new Arm(new ArmIOSparkMax(), () -> Rotation2d.ZERO);
         break;
 
       case SIM:
@@ -62,6 +68,7 @@ public class RobotContainer {
                 new ModuleIOSim(),
                 new ModuleIOSim(),
                 new ModuleIOSim());
+        arm = new Arm(new ArmIOSim(), () -> Rotation2d.ZERO);
         break;
 
       default:
@@ -73,6 +80,7 @@ public class RobotContainer {
                 new ModuleIOBlank(),
                 new ModuleIOBlank(),
                 new ModuleIOBlank());
+        arm = new Arm(new ArmIO() {}, () -> Rotation2d.ZERO);
         break;
     }
 
@@ -96,6 +104,10 @@ public class RobotContainer {
         "Drive SysId (Dynamic Forward)", drive.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
     autoChooser.add(
         "Drive SysId (Dynamic Reverse)", drive.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
+    autoChooser.add("Arm SysId (QF)", arm.sysIdQuasistatic(SysIdRoutine.Direction.FORWARD));
+    autoChooser.add("Arm SysId (QR)", arm.sysIdQuasistatic(SysIdRoutine.Direction.REVERSE));
+    autoChooser.add("Arm SysId (DF)", arm.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
+    autoChooser.add("Arm SysId (DR)", arm.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
 
     // Configure the button bindings
     configureButtonBindings();

@@ -35,7 +35,7 @@ public class DriveConstants {
   public static final Rotation2d backRightZeroRotation = new Rotation2d(90.0);
 
   // Device CAN configuration
-  public static final CANPort gyroCanBus = CANPort.CAN_S0;
+  public static final CANPort gyroCanBus = CANPort.CAN_S2;
   public static final int gyroCanId = 9;
 
   public static final CANPort frontLeftCanBus = CANPort.CAN_S2;
