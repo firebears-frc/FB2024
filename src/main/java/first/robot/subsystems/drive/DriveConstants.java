@@ -14,10 +14,10 @@ import org.wpilib.math.system.DCMotor;
 import org.wpilib.math.util.UnitConversions;
 
 public class DriveConstants {
-  public static final double maxSpeedMetersPerSec = 4.8;
+  public static final double maxSpeedMetersPerSec = 5.75;
   public static final double odometryFrequency = 200.0; // Hz
-  public static final double trackWidth = UnitConversions.inchesToMeters(26.5);
-  public static final double wheelBase = UnitConversions.inchesToMeters(26.5);
+  public static final double trackWidth = UnitConversions.inchesToMeters(22 - 1.75 * 2);
+  public static final double wheelBase = UnitConversions.inchesToMeters(28 - 1.75 * 2);
   public static final double driveBaseRadius = Math.hypot(trackWidth / 2.0, wheelBase / 2.0);
   public static final double maxAngularSpeedRadPerSec = maxSpeedMetersPerSec / driveBaseRadius;
   public static final Translation2d[] moduleTranslations =
@@ -29,13 +29,13 @@ public class DriveConstants {
       };
 
   // Zeroed rotation values for each module, see setup instructions
-  public static final Rotation2d frontLeftZeroRotation = new Rotation2d(0.0);
+  public static final Rotation2d frontLeftZeroRotation = new Rotation2d(-90.0);
   public static final Rotation2d frontRightZeroRotation = new Rotation2d(0.0);
-  public static final Rotation2d backLeftZeroRotation = new Rotation2d(0.0);
-  public static final Rotation2d backRightZeroRotation = new Rotation2d(0.0);
+  public static final Rotation2d backLeftZeroRotation = new Rotation2d(180.0);
+  public static final Rotation2d backRightZeroRotation = new Rotation2d(90.0);
 
   // Device CAN configuration
-  public static final CANPort gyroCanBus = CANPort.CAN_S2;
+  public static final CANPort gyroCanBus = CANPort.CAN_S0;
   public static final int gyroCanId = 9;
 
   public static final CANPort frontLeftCanBus = CANPort.CAN_S2;
@@ -56,10 +56,9 @@ public class DriveConstants {
 
   // Drive motor configuration
   public static final int driveMotorCurrentLimit = 50;
-  public static final double wheelRadiusMeters = UnitConversions.inchesToMeters(1.5);
+  public static final double wheelRadiusMeters = 0.046;
   public static final double driveMotorReduction =
-      (45.0 * 22.0) / (14.0 * 15.0); // MAXSwerve with 14 pinion teeth
-  // and 22 spur teeth
+      (45.0 * 20.0) / (16.0 * 15.0); // MAXSwerve with 16 pinion teeth and 20 spur teeth (High)
   public static final DCMotor driveGearbox = DCMotor.getNeoVortex(1);
 
   // Drive PID configuration
@@ -81,7 +80,7 @@ public class DriveConstants {
   public static final DCMotor turnGearbox = DCMotor.getNeo550(1);
 
   // Turn PID configuration
-  public static final double turnKp = 12.0;
+  public static final double turnKp = 2.0;
   public static final double turnKd = 0.0;
   public static final double turnSimP = 8.0;
   public static final double turnSimD = 0.0;
