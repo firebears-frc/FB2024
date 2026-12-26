@@ -34,7 +34,9 @@ public class ArmIOSim implements ArmIO {
 
     inputs.position = Rotation2d.fromRadians(sim.getAngle());
     inputs.appliedVolts = new double[] {appliedVolts, appliedVolts};
-    inputs.currentAmps = new double[] {sim.getMotorCurrent(), sim.getMotorCurrent()};
+    // Sim current is the total for both motors
+    double motorCurrent = sim.getMotorCurrent() / 2.0;
+    inputs.currentAmps = new double[] {motorCurrent, motorCurrent};
   }
 
   @Override

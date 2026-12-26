@@ -18,6 +18,8 @@ public class Conductor {
   private static final class Constants {
     public static final Translation2d BLUE_SPEAKER = new Translation2d(0.0, 5.550);
     public static final Translation2d RED_SPEAKER = new Translation2d(16.541, 5.550);
+    public static final Translation2d BLUE_AMP = new Translation2d(1.84, 8.20);
+    public static final Translation2d RED_AMP = new Translation2d(14.70, 8.20);
   }
 
   private final List<Shot> shots =
@@ -49,9 +51,14 @@ public class Conductor {
     return Math.abs(speakerTranslation.getNorm());
   }
 
-  @AutoLogOutput(key = "Conductor/SpeakerAngle")
-  public Optional<Rotation2d> getSpeakerAngle() {
+  @AutoLogOutput(key = "Conductor/SpeakerHeading")
+  public Optional<Rotation2d> getSpeakerHeading() {
     return speakerTranslation.getAngle();
+  }
+
+  @AutoLogOutput(key = "Conductor/AmpHeading")
+  public Optional<Rotation2d> getAmpHeading() {
+    return poseSupplier.get().getTranslation().minus(getAmpPosition()).getAngle();
   }
 
   @AutoLogOutput(key = "Conductor/ArmAngle")
@@ -69,6 +76,13 @@ public class Conductor {
     return MatchState.getAlliance().equals(Optional.of(Alliance.BLUE))
         ? Constants.BLUE_SPEAKER
         : Constants.RED_SPEAKER;
+  }
+
+  @AutoLogOutput(key = "Conductor/AmpPosition")
+  private Translation2d getAmpPosition() {
+    return MatchState.getAlliance().equals(Optional.of(Alliance.BLUE))
+        ? Constants.BLUE_AMP
+        : Constants.RED_AMP;
   }
 
   private void periodic() {

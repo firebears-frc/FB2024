@@ -23,6 +23,10 @@ import first.robot.subsystems.intake.Intake;
 import first.robot.subsystems.intake.IntakeIO;
 import first.robot.subsystems.intake.IntakeIOSim;
 import first.robot.subsystems.intake.IntakeIOSparkFlex;
+import first.robot.subsystems.shooter.Shooter;
+import first.robot.subsystems.shooter.ShooterIO;
+import first.robot.subsystems.shooter.ShooterIOSim;
+import first.robot.subsystems.shooter.ShooterIOSparkMax;
 import first.robot.util.OpModeChooser;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Trigger;
@@ -31,6 +35,10 @@ import org.wpilib.command3.sysid.SysIdRoutine;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.tunable.TunableBoolean;
+import org.wpilib.tunable.Tunables;
+import org.wpilib.units.Units;
+import org.wpilib.units.measure.Time;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -42,6 +50,7 @@ public class RobotContainer {
   // Mechanisms
   private final Drive drive;
   private final Arm arm;
+  private final Shooter shooter;
   private final Intake intake;
 
   // Classes
@@ -52,6 +61,7 @@ public class RobotContainer {
 
   // Dashboard inputs
   private final OpModeChooser<Command> autoChooser;
+  private final TunableBoolean armMode;
 
   /** The container for the robot. Contains subsystems, OI devices, and commands. */
   public RobotContainer() {
@@ -67,6 +77,7 @@ public class RobotContainer {
                 new ModuleIOSpark(3));
         conductor = new Conductor(drive::getPose);
         arm = new Arm(new ArmIOSparkMax(), conductor::getArmAngle);
+        shooter = new Shooter(new ShooterIOSparkMax(), conductor::getShooterRPM);
         intake = new Intake(new IntakeIOSparkFlex());
         break;
 
@@ -81,6 +92,7 @@ public class RobotContainer {
                 new ModuleIOSim());
         conductor = new Conductor(drive::getPose);
         arm = new Arm(new ArmIOSim(), conductor::getArmAngle);
+        shooter = new Shooter(new ShooterIOSim(), conductor::getShooterRPM);
         intake = new Intake(new IntakeIOSim());
         break;
 
@@ -95,6 +107,7 @@ public class RobotContainer {
                 new ModuleIOBlank());
         conductor = new Conductor(drive::getPose);
         arm = new Arm(new ArmIO() {}, conductor::getArmAngle);
+        shooter = new Shooter(new ShooterIO() {}, conductor::getShooterRPM);
         intake = new Intake(new IntakeIO() {});
         break;
     }
@@ -123,10 +136,16 @@ public class RobotContainer {
     autoChooser.add("Arm SysId (QR)", arm.sysIdQuasistatic(SysIdRoutine.Direction.REVERSE));
     autoChooser.add("Arm SysId (DF)", arm.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
     autoChooser.add("Arm SysId (DR)", arm.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
+    autoChooser.add("Shooter SysId (QF)", shooter.sysIdQuasistatic(SysIdRoutine.Direction.FORWARD));
+    autoChooser.add("Shooter SysId (QR)", shooter.sysIdQuasistatic(SysIdRoutine.Direction.REVERSE));
+    autoChooser.add("Shooter SysId (DF)", shooter.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
+    autoChooser.add("Shooter SysId (DR)", shooter.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
     autoChooser.add("Intake SysId (QF)", intake.sysIdQuasistatic(SysIdRoutine.Direction.FORWARD));
     autoChooser.add("Intake SysId (QR)", intake.sysIdQuasistatic(SysIdRoutine.Direction.REVERSE));
     autoChooser.add("Intake SysId (DF)", intake.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
     autoChooser.add("Intake SysId (DR)", intake.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
+
+    armMode = Tunables.addBoolean("Stow Arm", false);
 
     // Configure the button bindings
     configureButtonBindings();
@@ -155,26 +174,116 @@ public class RobotContainer {
             () -> -controller.getLeftX(),
             () -> -controller.getRightX()));
 
-    // Lock to 0° when down face button is held
+    // Toggle X pattern when the left stick is pressed
     controller
-        .faceDown()
-        .whileTrue(
-            DriveCommands.joystickDriveAtAngle(
-                drive,
-                () -> -controller.getLeftY(),
-                () -> -controller.getLeftX(),
-                () -> Rotation2d.ZERO));
+        .leftStick()
+        .toggleOnTrue(
+            drive
+                .run(coroutine -> {
+                  drive.stopWithX();
+                  coroutine.park();
+                })
+                .whenCanceled(drive::stop)
+                .named("Turtle"));
 
-    // Switch to X pattern when the left face button is pressed
-    controller.faceLeft().onTrue(drive.run(coroutine -> drive.stopWithX()).named("StopWithX"));
-
-    // Reset gyro to 0° when the right face button is pressed
+    // Reset gyro to 0° when the right stick is pressed
     controller
-        .faceRight()
+        .rightStick()
         .onTrue(
             Command.noRequirements(coroutine ->
                     drive.setPose(new Pose2d(drive.getPose().getTranslation(), Rotation2d.ZERO)))
                 .named("ResetGyro"));
+
+    // The release bindings below use fallingEdge instead of onFalse, since onFalse also runs when
+    // the code starts while enabled, such as after a restart mid-match
+
+    // Prepare for the amp while the left trigger is held, then score when it is released
+    controller
+        .leftTrigger()
+        .onTrue(Command.parallel(arm.amp(), shooter.amp()).named("PrepareAmp"))
+        .fallingEdge()
+        .onTrue(
+            Command.sequence(scoreAmp(Units.Seconds.of(1.0)), resetArm())
+                .named("ScoreAmpAndReset"));
+
+    // Prepare for the speaker while the right trigger is held, then shoot when it is released
+    controller
+        .rightTrigger()
+        .onTrue(Command.parallel(arm.speaker(), shooter.speaker()).named("PrepareSpeaker"))
+        .fallingEdge()
+        .onTrue(Command.sequence(shootSpeaker(), resetArm()).named("ShootSpeakerAndReset"));
+
+    // Same as the left trigger, but also aim the robot at the amp
+    controller
+        .leftBumper()
+        .whileTrue(
+            Command.parallel(
+                    DriveCommands.joystickDriveAtAngle(
+                        drive,
+                        () -> -controller.getLeftY(),
+                        () -> -controller.getLeftX(),
+                        () -> conductor.getAmpHeading().orElseGet(drive::getRotation)),
+                    arm.amp(),
+                    shooter.amp())
+                .named("OrbitAmp"))
+        .fallingEdge()
+        .onTrue(scoreAmp(Units.Seconds.of(0.35)));
+
+    // Same as the right trigger, but also aim the robot at the speaker
+    controller
+        .rightBumper()
+        .whileTrue(
+            Command.parallel(
+                    DriveCommands.joystickDriveAtAngle(
+                        drive,
+                        () -> -controller.getLeftY(),
+                        () -> -controller.getLeftX(),
+                        () -> conductor.getSpeakerHeading().orElseGet(drive::getRotation)),
+                    arm.speaker(),
+                    shooter.speaker())
+                .named("OrbitSpeaker"))
+        .fallingEdge()
+        .onTrue(shootSpeaker());
+
+    // TODO: Add the pathfinding commands to the face buttons once PathPlannerLib supports Commands
+    // v3
+  }
+
+  /** Returns a command to feed the note into the amp, then stop the shooter and intake. */
+  private Command scoreAmp(Time feedTime) {
+    return Command.sequence(
+            intake.intake(),
+            Command.waitFor(feedTime).named("FeedAmp"),
+            shooter.stop(),
+            intake.stop())
+        .named("ScoreAmp");
+  }
+
+  /** Returns a command to feed the note into the shooter, then stop the shooter and intake. */
+  private Command shootSpeaker() {
+    return Command.sequence(
+            intake.shoot(),
+            Command.waitFor(Units.Seconds.of(0.35)).named("FeedSpeaker"),
+            shooter.stop(),
+            intake.stop())
+        .named("ShootSpeaker");
+  }
+
+  /** Returns a command to stow the arm if enabled on the dashboard, otherwise start intaking. */
+  private Command resetArm() {
+    Command stowArm = arm.stow();
+    Command lowerArm = arm.intake();
+    Command runIntake = intake.intake();
+    return Command.requiring(arm, intake)
+        .executing(coroutine -> {
+          if (armMode.get()) {
+            coroutine.await(stowArm);
+          } else {
+            coroutine.await(lowerArm);
+            coroutine.await(runIntake);
+          }
+        })
+        .named("ResetArm");
   }
 
   /**
