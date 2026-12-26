@@ -19,6 +19,10 @@ import first.robot.subsystems.drive.GyroIOSystemcore;
 import first.robot.subsystems.drive.ModuleIOBlank;
 import first.robot.subsystems.drive.ModuleIOSim;
 import first.robot.subsystems.drive.ModuleIOSpark;
+import first.robot.subsystems.intake.Intake;
+import first.robot.subsystems.intake.IntakeIO;
+import first.robot.subsystems.intake.IntakeIOSim;
+import first.robot.subsystems.intake.IntakeIOSparkFlex;
 import first.robot.util.OpModeChooser;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Trigger;
@@ -38,6 +42,7 @@ public class RobotContainer {
   // Mechanisms
   private final Drive drive;
   private final Arm arm;
+  private final Intake intake;
 
   // Classes
   private final Conductor conductor;
@@ -62,6 +67,7 @@ public class RobotContainer {
                 new ModuleIOSpark(3));
         conductor = new Conductor(drive::getPose);
         arm = new Arm(new ArmIOSparkMax(), conductor::getArmAngle);
+        intake = new Intake(new IntakeIOSparkFlex());
         break;
 
       case SIM:
@@ -75,6 +81,7 @@ public class RobotContainer {
                 new ModuleIOSim());
         conductor = new Conductor(drive::getPose);
         arm = new Arm(new ArmIOSim(), conductor::getArmAngle);
+        intake = new Intake(new IntakeIOSim());
         break;
 
       default:
@@ -88,6 +95,7 @@ public class RobotContainer {
                 new ModuleIOBlank());
         conductor = new Conductor(drive::getPose);
         arm = new Arm(new ArmIO() {}, conductor::getArmAngle);
+        intake = new Intake(new IntakeIO() {});
         break;
     }
 
@@ -115,6 +123,10 @@ public class RobotContainer {
     autoChooser.add("Arm SysId (QR)", arm.sysIdQuasistatic(SysIdRoutine.Direction.REVERSE));
     autoChooser.add("Arm SysId (DF)", arm.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
     autoChooser.add("Arm SysId (DR)", arm.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
+    autoChooser.add("Intake SysId (QF)", intake.sysIdQuasistatic(SysIdRoutine.Direction.FORWARD));
+    autoChooser.add("Intake SysId (QR)", intake.sysIdQuasistatic(SysIdRoutine.Direction.REVERSE));
+    autoChooser.add("Intake SysId (DF)", intake.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
+    autoChooser.add("Intake SysId (DR)", intake.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
 
     // Configure the button bindings
     configureButtonBindings();
