@@ -12,6 +12,7 @@ import first.robot.subsystems.arm.Arm;
 import first.robot.subsystems.arm.ArmIO;
 import first.robot.subsystems.arm.ArmIOSim;
 import first.robot.subsystems.arm.ArmIOSparkMax;
+import first.robot.subsystems.conductor.Conductor;
 import first.robot.subsystems.drive.Drive;
 import first.robot.subsystems.drive.GyroIOBlank;
 import first.robot.subsystems.drive.GyroIOSystemcore;
@@ -34,14 +35,17 @@ import org.wpilib.math.geometry.Rotation2d;
  * subsystems, commands, and button mappings) should be declared here.
  */
 public class RobotContainer {
-  // Subsystems
+  // Mechanisms
   private final Drive drive;
   private final Arm arm;
+
+  // Classes
+  private final Conductor conductor;
 
   // Controller
   private final CommandGamepad controller = new CommandGamepad(0);
 
-  // Autonomous chooser
+  // Dashboard inputs
   private final OpModeChooser<Command> autoChooser;
 
   /** The container for the robot. Contains subsystems, OI devices, and commands. */
@@ -56,7 +60,8 @@ public class RobotContainer {
                 new ModuleIOSpark(1),
                 new ModuleIOSpark(2),
                 new ModuleIOSpark(3));
-        arm = new Arm(new ArmIOSparkMax(), () -> Rotation2d.ZERO);
+        conductor = new Conductor(drive::getPose);
+        arm = new Arm(new ArmIOSparkMax(), conductor::getArmAngle);
         break;
 
       case SIM:
@@ -68,7 +73,8 @@ public class RobotContainer {
                 new ModuleIOSim(),
                 new ModuleIOSim(),
                 new ModuleIOSim());
-        arm = new Arm(new ArmIOSim(), () -> Rotation2d.ZERO);
+        conductor = new Conductor(drive::getPose);
+        arm = new Arm(new ArmIOSim(), conductor::getArmAngle);
         break;
 
       default:
@@ -80,7 +86,8 @@ public class RobotContainer {
                 new ModuleIOBlank(),
                 new ModuleIOBlank(),
                 new ModuleIOBlank());
-        arm = new Arm(new ArmIO() {}, () -> Rotation2d.ZERO);
+        conductor = new Conductor(drive::getPose);
+        arm = new Arm(new ArmIO() {}, conductor::getArmAngle);
         break;
     }
 
