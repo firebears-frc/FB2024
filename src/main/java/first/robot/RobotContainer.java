@@ -37,6 +37,7 @@ import org.wpilib.command3.sysid.SysIdRoutine;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.tunable.Selectable;
 import org.wpilib.tunable.TunableBoolean;
 import org.wpilib.tunable.Tunables;
 import org.wpilib.units.Units;
@@ -63,7 +64,7 @@ public class RobotContainer {
 
   // Dashboard inputs
   private final OpModeChooser<Command> autoChooser;
-  private final OpModeChooser<Command> shootChooser;
+  private final Selectable<Command> shootChooser;
   private final TunableBoolean armMode;
 
   /** The container for the robot. Contains subsystems, OI devices, and commands. */
@@ -148,8 +149,8 @@ public class RobotContainer {
     autoChooser.add("Intake SysId (DF)", intake.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
     autoChooser.add("Intake SysId (DR)", intake.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
 
-    // Set up shoot positions, selected using the teleop OpMode
-    shootChooser = new OpModeChooser<>(RobotMode.TELEOPERATED);
+    // Set up shoot positions, selected on the dashboard
+    shootChooser = new Selectable<>();
     shootChooser.addDefault("Subwoofer Center", PathfindCommands.subwooferCenter(drive));
     shootChooser.add("Subwoofer Left", PathfindCommands.subwooferLeft(drive));
     shootChooser.add("Subwoofer Right", PathfindCommands.subwooferRight(drive));
@@ -158,6 +159,7 @@ public class RobotContainer {
     shootChooser.add("Far", PathfindCommands.farShooting(drive));
     shootChooser.add("Pass", PathfindCommands.passShooting(drive));
     shootChooser.add("Podium", PathfindCommands.podium(drive));
+    Tunables.publish("Shoot Modes", shootChooser);
 
     armMode = Tunables.addBoolean("Stow Arm", false);
 
@@ -313,7 +315,9 @@ public class RobotContainer {
 
   /** Returns a command to pathfind to the shoot position selected when the command starts. */
   private Command pathfindShoot() {
-    return drive.run(coroutine -> coroutine.await(shootChooser.get())).named("PathfindShoot");
+    return drive
+        .run(coroutine -> coroutine.await(shootChooser.getSelected()))
+        .named("PathfindShoot");
   }
 
   /**
