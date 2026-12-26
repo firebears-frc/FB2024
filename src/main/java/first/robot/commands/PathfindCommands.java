@@ -2,6 +2,7 @@ package first.robot.commands;
 
 import first.robot.subsystems.drive.Drive;
 import first.robot.util.AllianceUtil;
+import java.util.function.Supplier;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
 import org.wpilib.math.geometry.Pose2d;
@@ -52,6 +53,11 @@ public class PathfindCommands {
           drive.stop();
         })
         .named("Pathfind" + name);
+  }
+
+  /** Run the pathfind command returned by the supplier when this command starts. */
+  public static Command selected(Drive drive, Supplier<Command> pathfindSupplier) {
+    return drive.run(coroutine -> coroutine.await(pathfindSupplier.get())).named("PathfindShoot");
   }
 
   /** Pathfind to the center of the subwoofer. */

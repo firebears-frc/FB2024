@@ -149,6 +149,32 @@ public class DriveCommands {
         .named("JoystickDriveAtAngle");
   }
 
+  /** Holds the modules in an X pattern to resist being pushed. */
+  public static Command turtle(Drive drive) {
+    return drive
+        .run(coroutine -> {
+          drive.stopWithX();
+          coroutine.park();
+        })
+        .whenCanceled(drive::stop)
+        .named("Turtle");
+  }
+
+  /** Resets the gyro, assuming the robot is facing away from the driver. */
+  public static Command resetGyro(Drive drive) {
+    return Command.noRequirements(coroutine ->
+            drive.setPose(new Pose2d(drive.getPose().getTranslation(), getDriverForward())))
+        .named("ResetGyro");
+  }
+
+  /**
+   * Returns the heading facing away from the driver. Zero faces the blue alliance wall, so this is
+   * 0° for red and 180° for blue.
+   */
+  private static Rotation2d getDriverForward() {
+    return AllianceUtil.isBlue() ? Rotation2d.fromDegrees(180.0) : Rotation2d.ZERO;
+  }
+
   /**
    * Measures the velocity feedforward constants for the drive motors.
    *

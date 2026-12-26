@@ -7,8 +7,11 @@
 
 package first.robot;
 
+import first.robot.commands.AmpCommands;
 import first.robot.commands.DriveCommands;
+import first.robot.commands.IntakeCommands;
 import first.robot.commands.PathfindCommands;
+import first.robot.commands.SpeakerCommands;
 import first.robot.subsystems.arm.Arm;
 import first.robot.subsystems.arm.ArmIO;
 import first.robot.subsystems.arm.ArmIOSim;
@@ -33,7 +36,6 @@ import first.robot.subsystems.vision.VisionConstants;
 import first.robot.subsystems.vision.VisionIO;
 import first.robot.subsystems.vision.VisionIOPhotonVision;
 import first.robot.subsystems.vision.VisionIOSim;
-import first.robot.util.AllianceUtil;
 import first.robot.util.OpModeChooser;
 import java.util.List;
 import org.wpilib.command3.Command;
@@ -41,13 +43,10 @@ import org.wpilib.command3.Trigger;
 import org.wpilib.command3.button.CommandGamepad;
 import org.wpilib.command3.sysid.SysIdRoutine;
 import org.wpilib.hardware.hal.RobotMode;
-import org.wpilib.math.geometry.Pose2d;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.tunable.Selectable;
 import org.wpilib.tunable.TunableBoolean;
 import org.wpilib.tunable.Tunables;
 import org.wpilib.units.Units;
-import org.wpilib.units.measure.Time;
 import org.wpilib.vision.stream.CameraServer;
 
 /**
@@ -260,24 +259,10 @@ public class RobotContainer {
             () -> -controller.getRightX()));
 
     // Toggle X pattern when the left stick is pressed
-    controller
-        .leftStick()
-        .toggleOnTrue(
-            drive
-                .run(coroutine -> {
-                  drive.stopWithX();
-                  coroutine.park();
-                })
-                .whenCanceled(drive::stop)
-                .named("Turtle"));
+    controller.leftStick().toggleOnTrue(DriveCommands.turtle(drive));
 
     // Reset the gyro when the right stick is pressed, with the robot facing away from the driver
-    controller
-        .rightStick()
-        .onTrue(
-            Command.noRequirements(coroutine ->
-                    drive.setPose(new Pose2d(drive.getPose().getTranslation(), getDriverForward())))
-                .named("ResetGyro"));
+    controller.rightStick().onTrue(DriveCommands.resetGyro(drive));
 
     // The release bindings below use fallingEdge instead of onFalse, since onFalse also runs when
     // the code starts while enabled, such as after a restart mid-match
@@ -285,146 +270,75 @@ public class RobotContainer {
     // Prepare for the amp while the left trigger is held, then score when it is released
     controller
         .leftTrigger()
-        .onTrue(Command.parallel(arm.amp(), shooter.amp()).named("PrepareAmp"))
+        .onTrue(AmpCommands.prepare(arm, shooter))
         .fallingEdge()
         .onTrue(
-            Command.sequence(scoreAmp(Units.Seconds.of(1.0)), resetArm())
+            Command.sequence(
+                    AmpCommands.score(shooter, intake, Units.Seconds.of(1.0)),
+                    IntakeCommands.resetArm(arm, intake, armMode::get))
                 .named("ScoreAmpAndReset"));
 
     // Prepare for the speaker while the right trigger is held, then shoot when it is released
     controller
         .rightTrigger()
-        .onTrue(Command.parallel(arm.speaker(), shooter.speaker()).named("PrepareSpeaker"))
+        .onTrue(SpeakerCommands.prepare(arm, shooter))
         .fallingEdge()
-        .onTrue(Command.sequence(shootSpeaker(), resetArm()).named("ShootSpeakerAndReset"));
+        .onTrue(
+            Command.sequence(
+                    SpeakerCommands.shoot(shooter, intake),
+                    IntakeCommands.resetArm(arm, intake, armMode::get))
+                .named("ShootSpeakerAndReset"));
 
     // Same as the left trigger, but also aim the robot at the amp
     controller
         .leftBumper()
         .whileTrue(
-            Command.parallel(
-                    DriveCommands.joystickDriveAtAngle(
-                        drive,
-                        () -> -controller.getLeftY(),
-                        () -> -controller.getLeftX(),
-                        conductor::getAmpHeading),
-                    arm.amp(),
-                    shooter.amp())
-                .named("OrbitAmp"))
+            AmpCommands.orbit(
+                drive,
+                arm,
+                shooter,
+                () -> -controller.getLeftY(),
+                () -> -controller.getLeftX(),
+                conductor::getAmpHeading))
         .fallingEdge()
-        .onTrue(scoreAmp(Units.Seconds.of(0.35)));
+        .onTrue(AmpCommands.score(shooter, intake, Units.Seconds.of(0.35)));
 
     // Same as the right trigger, but also aim the robot at the speaker
     controller
         .rightBumper()
         .whileTrue(
-            Command.parallel(
-                    DriveCommands.joystickDriveAtAngle(
-                        drive,
-                        () -> -controller.getLeftY(),
-                        () -> -controller.getLeftX(),
-                        conductor::getSpeakerHeading),
-                    arm.speaker(),
-                    shooter.speaker())
-                .named("OrbitSpeaker"))
+            SpeakerCommands.orbit(
+                drive,
+                arm,
+                shooter,
+                () -> -controller.getLeftY(),
+                () -> -controller.getLeftX(),
+                conductor::getSpeakerHeading))
         .fallingEdge()
-        .onTrue(shootSpeaker());
+        .onTrue(SpeakerCommands.shoot(shooter, intake));
 
     // Pathfind to the amp and prepare for it while the left face button is held, then score when it
     // is released
     controller
         .faceLeft()
-        .whileTrue(
-            Command.parallel(PathfindCommands.amp(drive), arm.amp(), shooter.amp())
-                .named("AutoAmp"))
+        .whileTrue(AmpCommands.auto(drive, arm, shooter))
         .fallingEdge()
-        .onTrue(scoreAmp(Units.Seconds.of(0.35)));
+        .onTrue(AmpCommands.score(shooter, intake, Units.Seconds.of(0.35)));
 
     // Pathfind to the selected position and prepare for the speaker while the right face button is
     // held, then shoot when it is released
     controller
         .faceRight()
-        .whileTrue(
-            Command.parallel(pathfindShoot(), arm.speaker(), shooter.speaker())
-                .named("AutoSpeaker"))
+        .whileTrue(SpeakerCommands.auto(drive, arm, shooter, shootChooser::getSelected))
         .fallingEdge()
-        .onTrue(shootSpeaker());
+        .onTrue(SpeakerCommands.shoot(shooter, intake));
 
     // Pathfind to the source and intake while the down face button is held
-    controller.faceDown().whileTrue(autoSource()).fallingEdge().onTrue(intake.stop());
-  }
-
-  /**
-   * Returns the heading facing away from the driver. Zero faces the blue alliance wall, so this is
-   * 0° for red and 180° for blue.
-   */
-  private static Rotation2d getDriverForward() {
-    return AllianceUtil.isBlue() ? Rotation2d.fromDegrees(180.0) : Rotation2d.ZERO;
-  }
-
-  /** Returns a command to feed the note into the amp, then stop the shooter and intake. */
-  private Command scoreAmp(Time feedTime) {
-    return Command.sequence(
-            intake.intake(),
-            Command.waitFor(feedTime).named("FeedAmp"),
-            shooter.stop(),
-            intake.stop())
-        .named("ScoreAmp");
-  }
-
-  /** Returns a command to feed the note into the shooter, then stop the shooter and intake. */
-  private Command shootSpeaker() {
-    return Command.sequence(
-            intake.shoot(),
-            Command.waitFor(Units.Seconds.of(0.35)).named("FeedSpeaker"),
-            shooter.stop(),
-            intake.stop())
-        .named("ShootSpeaker");
-  }
-
-  /** Returns a command to pathfind to the shoot position selected when the command starts. */
-  private Command pathfindShoot() {
-    return drive
-        .run(coroutine -> coroutine.await(shootChooser.getSelected()))
-        .named("PathfindShoot");
-  }
-
-  /**
-   * Returns a command to pathfind to the source and intake. If stowing the arm is enabled on the
-   * dashboard, the arm stays stowed until the robot arrives.
-   */
-  private Command autoSource() {
-    Command stowed =
-        Command.sequence(
-                Command.parallel(PathfindCommands.source(drive), shooter.stop(), arm.stow())
-                    .named("DriveToSourceStowed"),
-                intake.intake(),
-                arm.intake())
-            .named("AutoSourceStowed");
-    Command lowered =
-        Command.parallel(
-                PathfindCommands.source(drive), arm.intake(), shooter.stop(), intake.intake())
-            .named("AutoSourceLowered");
-    return Command.requiring(drive, arm, shooter, intake)
-        .executing(coroutine -> coroutine.await(armMode.get() ? stowed : lowered))
-        .named("AutoSource");
-  }
-
-  /** Returns a command to stow the arm if enabled on the dashboard, otherwise start intaking. */
-  private Command resetArm() {
-    Command stowArm = arm.stow();
-    Command lowerArm = arm.intake();
-    Command runIntake = intake.intake();
-    return Command.requiring(arm, intake)
-        .executing(coroutine -> {
-          if (armMode.get()) {
-            coroutine.await(stowArm);
-          } else {
-            coroutine.await(lowerArm);
-            coroutine.await(runIntake);
-          }
-        })
-        .named("ResetArm");
+    controller
+        .faceDown()
+        .whileTrue(IntakeCommands.autoSource(drive, arm, shooter, intake, armMode::get))
+        .fallingEdge()
+        .onTrue(intake.stop());
   }
 
   /**
