@@ -33,7 +33,7 @@ public class ShooterIOSparkMax implements ShooterIO {
 
   public ShooterIOSparkMax() {
     config
-        .smartCurrentLimit(50, 30)
+        .smartCurrentLimit(50, 50)
         .secondaryCurrentLimit(60.0)
         .voltageCompensation(12.0)
         .inverted(false)

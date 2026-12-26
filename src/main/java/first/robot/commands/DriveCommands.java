@@ -11,16 +11,14 @@ import static org.wpilib.units.Units.Seconds;
 
 import first.robot.subsystems.drive.Drive;
 import first.robot.subsystems.drive.DriveConstants;
+import first.robot.util.AllianceUtil;
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
 import org.wpilib.command3.Command;
-import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.MatchState;
 import org.wpilib.math.controller.ProfiledPIDController;
 import org.wpilib.math.filter.SlewRateLimiter;
 import org.wpilib.math.geometry.Pose2d;
@@ -86,7 +84,7 @@ public class DriveCommands {
                   linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
                   linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
                   omega * drive.getMaxAngularSpeedRadPerSec());
-          boolean isFlipped = MatchState.getAlliance().equals(Optional.of(Alliance.BLUE));
+          boolean isFlipped = AllianceUtil.isBlue();
           drive.runVelocity(
               velocities.toRobotRelative(
                   isFlipped
@@ -138,7 +136,7 @@ public class DriveCommands {
                     linearVelocity.getX() * drive.getMaxLinearSpeedMetersPerSec(),
                     linearVelocity.getY() * drive.getMaxLinearSpeedMetersPerSec(),
                     omegaRadPerSec);
-            boolean isFlipped = MatchState.getAlliance().equals(Optional.of(Alliance.BLUE));
+            boolean isFlipped = AllianceUtil.isBlue();
             drive.runVelocity(
                 velocities.toRobotRelative(
                     isFlipped

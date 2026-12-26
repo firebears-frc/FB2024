@@ -28,14 +28,12 @@ import first.robot.subsystems.shooter.Shooter;
 import first.robot.subsystems.shooter.ShooterIO;
 import first.robot.subsystems.shooter.ShooterIOSim;
 import first.robot.subsystems.shooter.ShooterIOSparkMax;
+import first.robot.util.AllianceUtil;
 import first.robot.util.OpModeChooser;
-import java.util.Optional;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Trigger;
 import org.wpilib.command3.button.CommandGamepad;
 import org.wpilib.command3.sysid.SysIdRoutine;
-import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.MatchState;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -290,9 +288,7 @@ public class RobotContainer {
    * 0° for red and 180° for blue.
    */
   private static Rotation2d getDriverForward() {
-    return MatchState.getAlliance().equals(Optional.of(Alliance.BLUE))
-        ? Rotation2d.fromDegrees(180.0)
-        : Rotation2d.ZERO;
+    return AllianceUtil.isBlue() ? Rotation2d.fromDegrees(180.0) : Rotation2d.ZERO;
   }
 
   /** Returns a command to feed the note into the amp, then stop the shooter and intake. */

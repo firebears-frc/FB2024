@@ -1,11 +1,9 @@
 package first.robot.commands;
 
 import first.robot.subsystems.drive.Drive;
-import java.util.Optional;
+import first.robot.util.AllianceUtil;
 import org.littletonrobotics.junction.Logger;
 import org.wpilib.command3.Command;
-import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.MatchState;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 
@@ -32,9 +30,9 @@ public class PathfindCommands {
 
   private PathfindCommands() {}
 
-  /** Mirrors a blue pose across the center of the field when on the red alliance. */
+  /** Mirrors a blue pose across the center of the field unless on the blue alliance. */
   private static Pose2d flipForAlliance(Pose2d bluePose) {
-    if (!MatchState.getAlliance().equals(Optional.of(Alliance.RED))) return bluePose;
+    if (AllianceUtil.isBlue()) return bluePose;
     return new Pose2d(
         -bluePose.getX(), bluePose.getY(), new Rotation2d(Math.PI).minus(bluePose.getRotation()));
   }

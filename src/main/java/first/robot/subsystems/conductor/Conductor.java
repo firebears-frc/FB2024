@@ -1,12 +1,11 @@
 package first.robot.subsystems.conductor;
 
+import first.robot.util.AllianceUtil;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.wpilib.command3.Scheduler;
-import org.wpilib.driverstation.Alliance;
-import org.wpilib.driverstation.MatchState;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
@@ -74,16 +73,12 @@ public class Conductor {
 
   @AutoLogOutput(key = "Conductor/SpeakerPosition")
   private Translation2d getSpeakerPosition() {
-    return MatchState.getAlliance().equals(Optional.of(Alliance.BLUE))
-        ? Constants.BLUE_SPEAKER
-        : Constants.RED_SPEAKER;
+    return AllianceUtil.isBlue() ? Constants.BLUE_SPEAKER : Constants.RED_SPEAKER;
   }
 
   @AutoLogOutput(key = "Conductor/AmpPosition")
   private Translation2d getAmpPosition() {
-    return MatchState.getAlliance().equals(Optional.of(Alliance.BLUE))
-        ? Constants.BLUE_AMP
-        : Constants.RED_AMP;
+    return AllianceUtil.isBlue() ? Constants.BLUE_AMP : Constants.RED_AMP;
   }
 
   private void periodic() {
