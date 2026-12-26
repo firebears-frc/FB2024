@@ -16,10 +16,11 @@ import org.wpilib.tunable.Tunables;
 
 public class Conductor {
   private static final class Constants {
-    public static final Translation2d BLUE_SPEAKER = new Translation2d(0.0, 5.550);
-    public static final Translation2d RED_SPEAKER = new Translation2d(16.541, 5.550);
-    public static final Translation2d BLUE_AMP = new Translation2d(1.84, 8.20);
-    public static final Translation2d RED_AMP = new Translation2d(14.70, 8.20);
+    // Field positions, with the origin at the center and +X toward the blue alliance wall
+    public static final Translation2d BLUE_SPEAKER = new Translation2d(8.2705, -1.4445);
+    public static final Translation2d RED_SPEAKER = new Translation2d(-8.2705, -1.4445);
+    public static final Translation2d BLUE_AMP = new Translation2d(6.4305, -4.0945);
+    public static final Translation2d RED_AMP = new Translation2d(-6.4305, -4.0945);
   }
 
   private final List<Shot> shots =

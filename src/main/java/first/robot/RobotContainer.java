@@ -8,6 +8,7 @@
 package first.robot;
 
 import first.robot.commands.DriveCommands;
+import first.robot.commands.PathfindCommands;
 import first.robot.subsystems.arm.Arm;
 import first.robot.subsystems.arm.ArmIO;
 import first.robot.subsystems.arm.ArmIOSim;
@@ -28,10 +29,13 @@ import first.robot.subsystems.shooter.ShooterIO;
 import first.robot.subsystems.shooter.ShooterIOSim;
 import first.robot.subsystems.shooter.ShooterIOSparkMax;
 import first.robot.util.OpModeChooser;
+import java.util.Optional;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Trigger;
 import org.wpilib.command3.button.CommandGamepad;
 import org.wpilib.command3.sysid.SysIdRoutine;
+import org.wpilib.driverstation.Alliance;
+import org.wpilib.driverstation.MatchState;
 import org.wpilib.hardware.hal.RobotMode;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
@@ -61,6 +65,7 @@ public class RobotContainer {
 
   // Dashboard inputs
   private final OpModeChooser<Command> autoChooser;
+  private final OpModeChooser<Command> shootChooser;
   private final TunableBoolean armMode;
 
   /** The container for the robot. Contains subsystems, OI devices, and commands. */
@@ -145,6 +150,17 @@ public class RobotContainer {
     autoChooser.add("Intake SysId (DF)", intake.sysIdDynamic(SysIdRoutine.Direction.FORWARD));
     autoChooser.add("Intake SysId (DR)", intake.sysIdDynamic(SysIdRoutine.Direction.REVERSE));
 
+    // Set up shoot positions, selected using the teleop OpMode
+    shootChooser = new OpModeChooser<>(RobotMode.TELEOPERATED);
+    shootChooser.addDefault("Subwoofer Center", PathfindCommands.subwooferCenter(drive));
+    shootChooser.add("Subwoofer Left", PathfindCommands.subwooferLeft(drive));
+    shootChooser.add("Subwoofer Right", PathfindCommands.subwooferRight(drive));
+    shootChooser.add("Top", PathfindCommands.topShooting(drive));
+    shootChooser.add("Bottom", PathfindCommands.bottomShooting(drive));
+    shootChooser.add("Far", PathfindCommands.farShooting(drive));
+    shootChooser.add("Pass", PathfindCommands.passShooting(drive));
+    shootChooser.add("Podium", PathfindCommands.podium(drive));
+
     armMode = Tunables.addBoolean("Stow Arm", false);
 
     // Configure the button bindings
@@ -186,12 +202,12 @@ public class RobotContainer {
                 .whenCanceled(drive::stop)
                 .named("Turtle"));
 
-    // Reset gyro to 0° when the right stick is pressed
+    // Reset the gyro when the right stick is pressed, with the robot facing away from the driver
     controller
         .rightStick()
         .onTrue(
             Command.noRequirements(coroutine ->
-                    drive.setPose(new Pose2d(drive.getPose().getTranslation(), Rotation2d.ZERO)))
+                    drive.setPose(new Pose2d(drive.getPose().getTranslation(), getDriverForward())))
                 .named("ResetGyro"));
 
     // The release bindings below use fallingEdge instead of onFalse, since onFalse also runs when
@@ -245,8 +261,38 @@ public class RobotContainer {
         .fallingEdge()
         .onTrue(shootSpeaker());
 
-    // TODO: Add the pathfinding commands to the face buttons once PathPlannerLib supports Commands
-    // v3
+    // Pathfind to the amp and prepare for it while the left face button is held, then score when it
+    // is released
+    controller
+        .faceLeft()
+        .whileTrue(
+            Command.parallel(PathfindCommands.amp(drive), arm.amp(), shooter.amp())
+                .named("AutoAmp"))
+        .fallingEdge()
+        .onTrue(scoreAmp(Units.Seconds.of(0.35)));
+
+    // Pathfind to the selected position and prepare for the speaker while the right face button is
+    // held, then shoot when it is released
+    controller
+        .faceRight()
+        .whileTrue(
+            Command.parallel(pathfindShoot(), arm.speaker(), shooter.speaker())
+                .named("AutoSpeaker"))
+        .fallingEdge()
+        .onTrue(shootSpeaker());
+
+    // Pathfind to the source and intake while the down face button is held
+    controller.faceDown().whileTrue(autoSource()).fallingEdge().onTrue(intake.stop());
+  }
+
+  /**
+   * Returns the heading facing away from the driver. Zero faces the blue alliance wall, so this is
+   * 0° for red and 180° for blue.
+   */
+  private static Rotation2d getDriverForward() {
+    return MatchState.getAlliance().equals(Optional.of(Alliance.BLUE))
+        ? Rotation2d.fromDegrees(180.0)
+        : Rotation2d.ZERO;
   }
 
   /** Returns a command to feed the note into the amp, then stop the shooter and intake. */
@@ -267,6 +313,32 @@ public class RobotContainer {
             shooter.stop(),
             intake.stop())
         .named("ShootSpeaker");
+  }
+
+  /** Returns a command to pathfind to the shoot position selected when the command starts. */
+  private Command pathfindShoot() {
+    return drive.run(coroutine -> coroutine.await(shootChooser.get())).named("PathfindShoot");
+  }
+
+  /**
+   * Returns a command to pathfind to the source and intake. If stowing the arm is enabled on the
+   * dashboard, the arm stays stowed until the robot arrives.
+   */
+  private Command autoSource() {
+    Command stowed =
+        Command.sequence(
+                Command.parallel(PathfindCommands.source(drive), shooter.stop(), arm.stow())
+                    .named("DriveToSourceStowed"),
+                intake.intake(),
+                arm.intake())
+            .named("AutoSourceStowed");
+    Command lowered =
+        Command.parallel(
+                PathfindCommands.source(drive), arm.intake(), shooter.stop(), intake.intake())
+            .named("AutoSourceLowered");
+    return Command.requiring(drive, arm, shooter, intake)
+        .executing(coroutine -> coroutine.await(armMode.get() ? stowed : lowered))
+        .named("AutoSource");
   }
 
   /** Returns a command to stow the arm if enabled on the dashboard, otherwise start intaking. */
