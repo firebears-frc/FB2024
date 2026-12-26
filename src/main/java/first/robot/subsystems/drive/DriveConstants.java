@@ -56,16 +56,20 @@ public class DriveConstants {
 
   // Drive motor configuration
   public static final int driveMotorCurrentLimit = 50;
-  public static final double wheelRadiusMeters = 0.046;
+  public static final double wheelRadiusMeters = UnitConversions.inchesToMeters(1.5);
   public static final double driveMotorReduction =
       (45.0 * 20.0) / (16.0 * 15.0); // MAXSwerve with 16 pinion teeth and 20 spur teeth (High)
   public static final DCMotor driveGearbox = DCMotor.getNeoVortex(1);
 
   // Drive PID configuration
-  public static final double driveKp = 0.0;
+  // kP was tuned in 2024 as 0.25 duty cycle per m/s, converted to duty cycle per motor RPM
+  public static final double driveKp =
+      0.25 * (2 * Math.PI * wheelRadiusMeters) / (60.0 * driveMotorReduction);
   public static final double driveKd = 0.0;
-  public static final double driveKs = 0.0;
-  public static final double driveKv = 0.1;
+  // kS and kV were characterized on FB2026, with kV scaled from its 4.71:1 reduction to 3.75:1.
+  // Replace with values characterized on this robot.
+  public static final double driveKs = 0.25;
+  public static final double driveKv = 0.0621;
   public static final double driveSimP = 0.05;
   public static final double driveSimD = 0.0;
   public static final double driveSimKs = 0.0;
@@ -80,7 +84,9 @@ public class DriveConstants {
   public static final DCMotor turnGearbox = DCMotor.getNeo550(1);
 
   // Turn PID configuration
-  public static final double turnKp = 2.0;
+  // AdvantageKit default, in duty cycle per rotation. About the same as the 2.0 per radian used in
+  // 2025 and 2026.
+  public static final double turnKp = 12.0;
   public static final double turnKd = 0.0;
   public static final double turnSimP = 8.0;
   public static final double turnSimD = 0.0;

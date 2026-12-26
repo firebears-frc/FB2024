@@ -48,6 +48,7 @@ import org.wpilib.tunable.TunableBoolean;
 import org.wpilib.tunable.Tunables;
 import org.wpilib.units.Units;
 import org.wpilib.units.measure.Time;
+import org.wpilib.vision.stream.CameraServer;
 
 /**
  * This class is where the bulk of the robot should be declared. Since Command-based is a
@@ -107,6 +108,9 @@ public class RobotContainer {
         arm = new Arm(new ArmIOSparkMax(), conductor::getArmAngle);
         shooter = new Shooter(new ShooterIOSparkMax(), conductor::getShooterRPM);
         intake = new Intake(new IntakeIOSparkFlex());
+
+        // Stream the USB driver camera to the dashboard
+        CameraServer.startAutomaticCapture().setResolution(320, 240);
         break;
 
       case SIM:
