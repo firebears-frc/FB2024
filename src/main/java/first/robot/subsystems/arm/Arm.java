@@ -53,7 +53,7 @@ public class Arm implements Mechanism {
       case REAL:
       case REPLAY:
         ffModel = new ArmFeedforward(0.1, 0.35, 3.74, 0.02);
-        io.configurePID(1.0, 0.0, 0.0);
+        io.configurePID(7.2, 0.0, 0.0);
         break;
       case SIM:
         ffModel = new ArmFeedforward(0.0, 0.35, 3.74, 0.02);
