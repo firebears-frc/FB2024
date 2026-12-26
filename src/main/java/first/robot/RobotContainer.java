@@ -28,8 +28,14 @@ import first.robot.subsystems.shooter.Shooter;
 import first.robot.subsystems.shooter.ShooterIO;
 import first.robot.subsystems.shooter.ShooterIOSim;
 import first.robot.subsystems.shooter.ShooterIOSparkMax;
+import first.robot.subsystems.vision.Vision;
+import first.robot.subsystems.vision.VisionConstants;
+import first.robot.subsystems.vision.VisionIO;
+import first.robot.subsystems.vision.VisionIOPhotonVision;
+import first.robot.subsystems.vision.VisionIOSim;
 import first.robot.util.AllianceUtil;
 import first.robot.util.OpModeChooser;
+import java.util.List;
 import org.wpilib.command3.Command;
 import org.wpilib.command3.Trigger;
 import org.wpilib.command3.button.CommandGamepad;
@@ -58,6 +64,7 @@ public class RobotContainer {
 
   // Classes
   private final Conductor conductor;
+  private final List<Vision> visions;
 
   // Controller
   private final CommandGamepad controller = new CommandGamepad(0);
@@ -79,6 +86,23 @@ public class RobotContainer {
                 new ModuleIOSpark(1),
                 new ModuleIOSpark(2),
                 new ModuleIOSpark(3));
+        visions =
+            List.of(
+                new Vision(
+                    "Front",
+                    new VisionIOPhotonVision("Front"),
+                    VisionConstants.FRONT_CAMERA_OFFSET,
+                    drive::addVisionMeasurement),
+                new Vision(
+                    "RearLeft",
+                    new VisionIOPhotonVision("RearLeft"),
+                    VisionConstants.REAR_LEFT_CAMERA_OFFSET,
+                    drive::addVisionMeasurement),
+                new Vision(
+                    "RearRight",
+                    new VisionIOPhotonVision("RearRight"),
+                    VisionConstants.REAR_RIGHT_CAMERA_OFFSET,
+                    drive::addVisionMeasurement));
         conductor = new Conductor(drive::getPose);
         arm = new Arm(new ArmIOSparkMax(), conductor::getArmAngle);
         shooter = new Shooter(new ShooterIOSparkMax(), conductor::getShooterRPM);
@@ -94,6 +118,30 @@ public class RobotContainer {
                 new ModuleIOSim(),
                 new ModuleIOSim(),
                 new ModuleIOSim());
+        visions =
+            List.of(
+                new Vision(
+                    "Front",
+                    new VisionIOSim(
+                        "Front", VisionConstants.FRONT_CAMERA_OFFSET, drive::getOdometryPose),
+                    VisionConstants.FRONT_CAMERA_OFFSET,
+                    drive::addVisionMeasurement),
+                new Vision(
+                    "RearLeft",
+                    new VisionIOSim(
+                        "RearLeft",
+                        VisionConstants.REAR_LEFT_CAMERA_OFFSET,
+                        drive::getOdometryPose),
+                    VisionConstants.REAR_LEFT_CAMERA_OFFSET,
+                    drive::addVisionMeasurement),
+                new Vision(
+                    "RearRight",
+                    new VisionIOSim(
+                        "RearRight",
+                        VisionConstants.REAR_RIGHT_CAMERA_OFFSET,
+                        drive::getOdometryPose),
+                    VisionConstants.REAR_RIGHT_CAMERA_OFFSET,
+                    drive::addVisionMeasurement));
         conductor = new Conductor(drive::getPose);
         arm = new Arm(new ArmIOSim(), conductor::getArmAngle);
         shooter = new Shooter(new ShooterIOSim(), conductor::getShooterRPM);
@@ -109,6 +157,23 @@ public class RobotContainer {
                 new ModuleIOBlank(),
                 new ModuleIOBlank(),
                 new ModuleIOBlank());
+        visions =
+            List.of(
+                new Vision(
+                    "Front",
+                    new VisionIO() {},
+                    VisionConstants.FRONT_CAMERA_OFFSET,
+                    drive::addVisionMeasurement),
+                new Vision(
+                    "RearLeft",
+                    new VisionIO() {},
+                    VisionConstants.REAR_LEFT_CAMERA_OFFSET,
+                    drive::addVisionMeasurement),
+                new Vision(
+                    "RearRight",
+                    new VisionIO() {},
+                    VisionConstants.REAR_RIGHT_CAMERA_OFFSET,
+                    drive::addVisionMeasurement));
         conductor = new Conductor(drive::getPose);
         arm = new Arm(new ArmIO() {}, conductor::getArmAngle);
         shooter = new Shooter(new ShooterIO() {}, conductor::getShooterRPM);
@@ -238,7 +303,7 @@ public class RobotContainer {
                         drive,
                         () -> -controller.getLeftY(),
                         () -> -controller.getLeftX(),
-                        () -> conductor.getAmpHeading().orElseGet(drive::getRotation)),
+                        conductor::getAmpHeading),
                     arm.amp(),
                     shooter.amp())
                 .named("OrbitAmp"))
@@ -254,7 +319,7 @@ public class RobotContainer {
                         drive,
                         () -> -controller.getLeftY(),
                         () -> -controller.getLeftX(),
-                        () -> conductor.getSpeakerHeading().orElseGet(drive::getRotation)),
+                        conductor::getSpeakerHeading),
                     arm.speaker(),
                     shooter.speaker())
                 .named("OrbitSpeaker"))

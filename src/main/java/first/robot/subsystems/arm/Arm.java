@@ -112,12 +112,13 @@ public class Arm implements Mechanism {
 
   @AutoLogOutput(key = "Arm/Error")
   private Rotation2d getError() {
-    return inputs.position.minus(setpoint);
+    // The setpoint is null until the first periodic update
+    return setpoint == null ? Rotation2d.ZERO : inputs.position.minus(setpoint);
   }
 
   @AutoLogOutput(key = "Arm/AtPosition")
   private boolean atPosition() {
-    return Math.abs(getError().getDegrees()) < 1.0;
+    return setpoint != null && Math.abs(getError().getDegrees()) < 1.0;
   }
 
   @AutoLogOutput(key = "Arm/OnTarget")

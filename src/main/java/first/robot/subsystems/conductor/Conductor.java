@@ -2,7 +2,6 @@ package first.robot.subsystems.conductor;
 
 import first.robot.util.AllianceUtil;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Supplier;
 import org.littletonrobotics.junction.AutoLogOutput;
 import org.wpilib.command3.Scheduler;
@@ -34,9 +33,9 @@ public class Conductor {
   private final Supplier<Pose2d> poseSupplier;
 
   @AutoLogOutput(key = "Conductor/SpeakerTranslation")
-  private Translation2d speakerTranslation;
+  private Translation2d speakerTranslation = Translation2d.ZERO;
 
-  private Rotation2d armAngle;
+  private Rotation2d armAngle = Rotation2d.ZERO;
   private double shooterRPM;
 
   public Conductor(Supplier<Pose2d> poseSupplier) {
@@ -51,14 +50,17 @@ public class Conductor {
     return Math.abs(speakerTranslation.getNorm());
   }
 
+  /** Returns the heading to shoot at the speaker, or the current heading if on top of it. */
   @AutoLogOutput(key = "Conductor/SpeakerHeading")
-  public Optional<Rotation2d> getSpeakerHeading() {
-    return speakerTranslation.getAngle();
+  public Rotation2d getSpeakerHeading() {
+    return speakerTranslation.getAngle().orElseGet(() -> poseSupplier.get().getRotation());
   }
 
+  /** Returns the heading to score in the amp, or the current heading if on top of it. */
   @AutoLogOutput(key = "Conductor/AmpHeading")
-  public Optional<Rotation2d> getAmpHeading() {
-    return poseSupplier.get().getTranslation().minus(getAmpPosition()).getAngle();
+  public Rotation2d getAmpHeading() {
+    Pose2d pose = poseSupplier.get();
+    return pose.getTranslation().minus(getAmpPosition()).getAngle().orElse(pose.getRotation());
   }
 
   @AutoLogOutput(key = "Conductor/ArmAngle")
